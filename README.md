@@ -15,7 +15,11 @@ IGDetective takes a genome in FASTA format as an input and operates in three sta
 
 To run IGDetective, type:
 ```
-python run_iterative_igdetective.py genome.fasta output_dir
+python run_iterative_igdetective.py genome.fasta output_dir [-c CLASS]
+```
+The optional flag `-c` / `--class` specifies the species class of the genome and selects the database of reference genes used to find new genes. Possible values: `mammal`, `bird`, `reptile`, `amphibian`, `fish`, `shark`. The default value is `mammal`. Currently, the `mammal` (`datafiles/mammal_reference_genes`) and `bird` (`datafiles/bird_reference_genes`) databases are available. The `bird` database contains only V genes, so for birds only V genes are reported. For example:
+```
+python run_iterative_igdetective.py genome.fasta output_dir -c mammal
 ```
 Please note that **IGDetective overwrites the output directory**, so make sure that it does not contain important files.
 

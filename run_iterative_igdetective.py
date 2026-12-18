@@ -1,5 +1,6 @@
 import os
 import sys
+import argparse
 import subprocess
 import shutil
 import pandas as pd
@@ -19,6 +20,14 @@ import visualization_tools as visual_tools
 import locus_boundaries_refiner as locus_refiner
 
 ref_gene_dir = 'datafiles/human_reference_genes'
+
+# reference gene databases for each species class (None = not available yet)
+class_ref_gene_dirs = {'mammal' : 'datafiles/mammal_reference_genes',
+                       'bird' : 'datafiles/bird_reference_genes',
+                       'reptile' : None,
+                       'amphibian' : None,
+                       'fish' : None,
+                       'shark' : None}
 
 def CheckPythonVersionFatal():
     if sys.version_info.major != 3:
@@ -89,8 +98,12 @@ def GetFastaID(igcontig_dir, contig_id, locus):
         return os.path.join(igcontig_dir, f)
     return ''
 
-def RunIgDetective(igcontig_dir, output_dir, locus = 'IGH'):
+def RunIgDetective(igcontig_dir, output_dir, ig_gene_dir, locus = 'IGH'):
     print('==== Running RSS-based IgDetective for ' + locus + '...')
+    for gene_type in ['V', 'J']:
+        if not os.path.exists(os.path.join(ig_gene_dir, locus + gene_type + '.fa')):
+            print('No reference ' + locus + gene_type + ' genes in ' + ig_gene_dir + ', skipping RSS-based IgDetective for ' + locus)
+            return
     txt = os.path.join(igcontig_dir, '__summary.txt')
     if not os.path.exists(txt):
         return
@@ -123,7 +136,7 @@ def RunIgDetective(igcontig_dir, output_dir, locus = 'IGH'):
     fh.close()
     # running IgDetective
     igdetective_dir = os.path.join(output_dir, 'predicted_genes_' + locus)
-    command_line = 'python py/IGDetective.py -i ' + fasta + ' -o ' + igdetective_dir + ' -m 1 -l ' + locus
+    command_line = 'python py/IGDetective.py -i ' + fasta + ' -o ' + igdetective_dir + ' -m 1 -l ' + locus + ' --ref_dir ' + ig_gene_dir
     print('Running: ' + command_line)
     os.system(command_line + ' > ' + os.path.join(output_dir, 'predicted_genes_' + locus + '.out'))
 
@@ -260,11 +273,11 @@ def main(genome_fasta, output_dir, ig_gene_dir):
     IdentifyIGContigs(igcontig_dir, alignment_dir, output_dir, genome_fasta)
 
     #### running IgDetective
-    loci = ['IGH', 'IGK', 'IGL', 'TRA', 'TRB', 'TRG']
+    loci = ['IGH', 'IGK', 'IGL', 'TRA', 'TRB', 'TRG', 'TRD']
     igdetect_dir = os.path.join(output_dir, 'denovo_search')
     os.mkdir(igdetect_dir)
     for locus in loci:
-        RunIgDetective(igcontig_dir, igdetect_dir, locus)
+        RunIgDetective(igcontig_dir, igdetect_dir, ig_gene_dir, locus)
 
     #### aligning IG genes
     ig_genes = ReadGeneDir(ig_gene_dir)
@@ -309,10 +322,16 @@ def main(genome_fasta, output_dir, ig_gene_dir):
     print('Thank you for using IgDetective!')
 
 if __name__ == '__main__':
-    if len(sys.argv) != 3:
-        print('python run_iterative_igdetective.py genome.fasta output_dir')
+    parser = argparse.ArgumentParser(usage = 'python run_iterative_igdetective.py genome.fasta output_dir [-c CLASS]')
+    parser.add_argument('genome_fasta')
+    parser.add_argument('output_dir')
+    parser.add_argument('-c', '--class', dest = 'species_class', default = 'mammal', choices = list(class_ref_gene_dirs),
+                        help = 'species class of the genome; selects the reference gene database (default: mammal)')
+    args = parser.parse_args()
+    genome_fasta = args.genome_fasta
+    output_dir = args.output_dir
+    ig_gene_dir = class_ref_gene_dirs[args.species_class]
+    if ig_gene_dir is None:
+        print('ERROR: reference gene database for class ' + args.species_class + ' is not available yet')
         sys.exit(1)
-    genome_fasta = sys.argv[1]
-    output_dir = sys.argv[2]
-    ig_gene_dir = 'datafiles/combined_reference_genes' #sys.argv[3]
     main(genome_fasta, output_dir, ig_gene_dir)

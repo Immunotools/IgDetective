@@ -60,11 +60,12 @@ except:
 #PARSE COMMAND LINE ARGUMENTS
 argumentList = sys.argv[1:]
 options = "hi:o:m:rg:l:"
-long_options = ["help","input_file=", "output_directory=", "multi_process=", "rss_only" , "genes_type=", "locus="]
+long_options = ["help","input_file=", "output_directory=", "multi_process=", "rss_only" , "genes_type=", "locus=", "ref_dir="]
 force_output = True
 received_input = False
 LOCUS = 'IGH'
 RSS_MODE = False
+REF_GENE_DIR = 'datafiles/mammal_reference_genes'
 help_flag = False
 NUM_THREADS = 1
 try:
@@ -80,6 +81,7 @@ try:
             print("-m, --multi_process : (optional) provide number of parallel processing units if available. Default is 1")
             print("-r, --rss_only : (optional) switch to RSS finding mode")
             print("-g, --genes_type : (optional) specify which genes (v,d,j) to find. Eg: vdj, d, vj, jv. Default is vdj")
+            print("--ref_dir : (optional) directory with reference genes. Default is datafiles/mammal_reference_genes")
             help_flag = True
             
         elif currentArgument in ("-i", "--input_file"):
@@ -91,7 +93,7 @@ try:
             force_output = False
 
         elif currentArgument in ("-l", "--locus"):
-            if currentValue not in ['IGH', 'IGK', 'IGL', 'TRA', 'TRB', 'TRG']:
+            if currentValue not in ['IGH', 'IGK', 'IGL', 'TRA', 'TRB', 'TRG', 'TRD']:
                 print('Incorrect locus argument: ' + currentValue)
                 sys.exit(1)
             LOCUS = currentValue
@@ -102,6 +104,9 @@ try:
 
         elif currentArgument in ("-r", "--rss_only"):
             RSS_MODE = True
+
+        elif currentArgument == "--ref_dir":
+            REF_GENE_DIR = str(currentValue)
 
     if not received_input and not help_flag:
         raise NameError('no input file was given')
@@ -130,7 +135,7 @@ input_seq_dict= {rec.id : rec.seq for rec in SeqIO.parse(INPUT_PATH, "fasta")}
 
 canonical_genes = {V : {} , J : {}}
 for gene in (V,J):
-    file_path = 'datafiles/combined_reference_genes/' + LOCUS + gene + '.fa' #'datafiles/human_{}.fasta'.format(gene)
+    file_path = os.path.join(REF_GENE_DIR, LOCUS + gene + '.fa') #'datafiles/human_{}.fasta'.format(gene)
     canonical_genes[gene] = {rec.id : rec.seq.upper() for rec in SeqIO.parse(file_path, "fasta")}
 
 #DEFINE RSS FINDING METHODS

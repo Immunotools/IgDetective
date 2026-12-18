@@ -90,9 +90,16 @@ def ComputeAlignment(aligner, query_list, strand_list, gene_seqs):
     for query, strand in zip(query_list, strand_list):
         for gene in gene_seqs:
             alignments = aligner.align(query, gene.seq)
-            if len(alignments) == 0:
+            no_alignments = True
+            for a in alignments:
+                no_alignments = False
+                break
+            if no_alignments:
                 continue
-            alignment = BioAlign(alignments[0])
+            alignment = ''
+            for alignment in alignments:
+                break
+            alignment = BioAlign(alignment)
             if alignment.PI() >= best_pi:
                 best_pi = alignment.PI()
                 best_alignment = alignment
