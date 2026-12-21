@@ -355,13 +355,9 @@ def align_fragment_to_genes(fragments, canon_genes, scoring_scheme, gene):
         pis.append(bio_align.PI())
         alignment_lens.append(len(bio_align))
         
-    pi_mat = np.zeros((len(fragments), len(canon_genes)))
-    alig_len_mat = np.zeros((len(fragments), len(canon_genes)))
-    
-    for i in range(0,len(fragments)):
-        for j in range(0,len(canon_genes)):
-            pi_mat[i][j] = pis.pop(0)
-            alig_len_mat[i][j] = alignment_lens.pop(0)
+    # results are in fragment-major order, so they can be reshaped directly into fragments x genes matrices
+    pi_mat = np.array(pis, dtype = float).reshape((len(fragments), len(canon_genes)))
+    alig_len_mat = np.array(alignment_lens, dtype = float).reshape((len(fragments), len(canon_genes)))
     return pi_mat , alig_len_mat
 
   
@@ -469,8 +465,8 @@ s_fragment_alignment = {gene : { strand : {contig : [] for contig in s_fragments
 for gene in GENE_TYPES_TOFIND:
     if gene == D:
         continue
-    pi_mat , _ = align_fragment_to_genes(fragments_to_align[gene], list(canonical_genes[gene].values()) , 'AFFINE', gene)
-    _ , maxk_mat = align_fragment_to_genes(fragments_to_align[gene], list(canonical_genes[gene].values()) , 'MAXK', gene)
+    # set_aligner() currently uses the same scoring for 'AFFINE' and 'MAXK', so a single pass gives both matrices
+    pi_mat , maxk_mat = align_fragment_to_genes(fragments_to_align[gene], list(canonical_genes[gene].values()) , 'AFFINE', gene)
     k = 0
     for strand in (FWD,REV):
         for contig in s_fragments[gene][strand]:

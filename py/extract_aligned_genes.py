@@ -133,13 +133,15 @@ def ProcessSamFile(sam_file):
             position_dict[contig_id].append(pos)
     return position_dict
 
-def main(genome_fasta, gene_fasta, output_dir):
+def main(genome_fasta, gene_fasta, output_dir, index_file = None):
     PrepareOutputDir(output_dir)
 
     print('Running minimap...')
     print('Alignment of IG genes ' + gene_fasta + ' to ' + genome_fasta)
     sam_file = os.path.join(output_dir, 'alignment.sam')
-    os.system('minimap2 -a ' + genome_fasta + ' ' + gene_fasta + ' -o ' + sam_file + '> /dev/null 2>&1')
+    # a prebuilt minimap2 index of the genome (if given) is used instead of re-indexing genome_fasta
+    minimap_target = genome_fasta if index_file is None else index_file
+    os.system('minimap2 -a ' + minimap_target + ' ' + gene_fasta + ' -o ' + sam_file + '> /dev/null 2>&1')
 
     print('Processing SAM file...')
     position_dict = ProcessSamFile(sam_file)
@@ -154,7 +156,7 @@ def main(genome_fasta, gene_fasta, output_dir):
 
     genes = []
     for r in SeqIO.parse(gene_fasta, 'fasta'):
-        r.seq = str(r.seq).upper()
+        r.seq = r.seq.upper()
         genes.append(r)
 
     aligner = Align.PairwiseAligner()
