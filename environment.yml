@@ -1,0 +1,13 @@
+name: igdetective
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - python=3.12
+  - biopython=1.85
+  - pandas<3
+  - numpy<2.4
+  - matplotlib-base
+  - seaborn-base
+  - minimap2
+  - diamond>=2.1

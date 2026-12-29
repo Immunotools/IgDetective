@@ -1,12 +1,18 @@
 # IgDetective
 a tool for annotation of variable (V), diversity (D), and joining (J) immunoglobulin genes in genomes.
 
-## System Requirements
-* Anaconda package manager 4.8.4 or higher. To install Bioconda, see the [setup guide](https://bioconda.github.io/user/install.html#install-conda).
-* Minimap2. To install Minimap2, see the [setup guide](https://anaconda.org/bioconda/minimap2).
-* DIAMOND (optional, recommended). It is used to find V genes that are too different from the reference genes for minimap2. Without it, IgDetective prints a warning and skips this search. To install DIAMOND, see the [setup guide](https://anaconda.org/bioconda/diamond).
-* We have benchmarked IGDetective on Linux and MacOS systems.
-* **BioPython 1.82 and higher**. Testing on lower BioPython versions is in progress.
+## Installation
+IgDetective works on Linux and MacOS. The easiest way to install everything it needs is conda (or mamba) with the [Bioconda](https://bioconda.github.io) channel:
+```
+git clone https://github.com/Immunotools/IgDetective.git
+cd IgDetective
+conda env create -f environment.yml
+conda activate igdetective
+```
+This installs:
+* Python with the packages of `requirements.txt`. **BioPython has to be 1.85**, newer versions changed the settings of its aligner.
+* [Minimap2](https://anaconda.org/bioconda/minimap2).
+* [DIAMOND](https://anaconda.org/bioconda/diamond) (optional, recommended). It is used to find V genes that are too different from the reference genes for minimap2. Without it, IgDetective prints a warning and skips this search.
 
 ## Usage
 IGDetective takes a genome in FASTA format as an input and operates in three stages:
@@ -14,7 +20,7 @@ IGDetective takes a genome in FASTA format as an input and operates in three sta
 * Detecting putative gene candidates using RSS matches. 
 * Refining genes candidates using the iterative mode. 
 
-To run IGDetective, type:
+To run IGDetective, type in the main folder of IgDetective:
 ```
 python run_iterative_igdetective.py genome.fasta output_dir [-c CLASS]
 ```
