@@ -1,0 +1,69 @@
+"""Runs IgDetective on a small genome cut from the annotated human IG/TR loci (NCBI NG_ records).
+Usage, from the main folder: python -m unittest discover tests"""
+import gzip, os, sys, tempfile, unittest
+import pandas as pd
+from Bio import SeqIO
+from Bio.Seq import Seq
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, 'tests', 'data')
+os.chdir(ROOT)
+sys.path[:0] = [ROOT, os.path.join(ROOT, 'py')]
+import run_iterative_igdetective as igdetective
+
+LOCI = ['IGH', 'IGK', 'IGL', 'TRA', 'TRB', 'TRG', 'TRD']
+
+def run(folder, name, change = str):
+    fasta, out = os.path.join(folder, name + '.fa'), os.path.join(folder, name)
+    with gzip.open(os.path.join(DATA, 'mini_genome.fa.gz'), 'rt') as h, open(fasta, 'w') as o:
+        o.writelines(l if l[0] == '>' else change(l) for l in h)
+    igdetective.main(fasta, out, os.path.join(DATA, 'refs'))
+    df = pd.concat([pd.read_csv(os.path.join(out, 'combined_genes_' + l + '.txt'), sep = '\t', dtype = {'Contig' : str}) for l in LOCI])
+    return df.reset_index(drop = True)
+
+def count_found(genes, truth, locus, gene_type):
+    found = genes.loc[(genes.Locus == locus) & (genes.GeneType == gene_type)]
+    t = truth.loc[(truth.locus == locus) & (truth.type == gene_type) & (truth.functional == 1)]
+    n = 0
+    for g in t.itertuples():
+        ends = found.Pos + found.Sequence.str.len()
+        same = found.Contig == g.contig.replace('|', '_')
+        n += bool((same & (ends.clip(upper = g.end) - found.Pos.clip(lower = g.start) > 5)).any())
+    return n
+
+class MiniGenome(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.genes = run(cls.tmp.name, 'upper')
+        cls.truth = pd.read_csv(os.path.join(DATA, 'mini_genes.tsv'), sep = '\t')
+        with gzip.open(os.path.join(DATA, 'mini_genome.fa.gz'), 'rt') as h:
+            cls.genome = {r.id.replace('|', '_') : str(r.seq) for r in SeqIO.parse(h, 'fasta')}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_positions_are_0_based_gene_starts(self):
+        for g in self.genes.itertuples():
+            seq = self.genome[g.Contig][g.Pos : g.Pos + len(g.Sequence)]
+            self.assertEqual(seq if g.Strand == '+' else str(Seq(seq).reverse_complement()), g.Sequence, (g.Locus, g.GeneType, g.Pos))
+
+    def test_soft_masked_genome_gives_the_same_genes(self):
+        pd.testing.assert_frame_equal(self.genes, run(self.tmp.name, 'lower', str.lower))
+
+    def test_genes_found(self):
+        least = {('IGH', 'J') : 5, ('IGK', 'J') : 4, ('IGL', 'J') : 5, ('TRA', 'J') : 25, ('TRB', 'J') : 2, ('TRB', 'D') : 1}
+        for (locus, gene_type), n in least.items():
+            self.assertGreaterEqual(count_found(self.genes, self.truth, locus, gene_type), n, (locus, gene_type))
+
+class ContigNames(unittest.TestCase):
+    def test_similar_names(self):
+        with tempfile.TemporaryDirectory() as d:
+            for f in ['IGH_SUPER_24.fasta', 'IGH,TRA_SUPER_2.fasta', 'SUPER_2_IGHV.fasta', 'SUPER_2_IG.fasta']:
+                open(os.path.join(d, f), 'w').close()
+            for contig, f in [('SUPER_2', 'IGH,TRA_SUPER_2.fasta'), ('SUPER_24', 'IGH_SUPER_24.fasta')]:
+                self.assertEqual(os.path.basename(igdetective.GetFastaID(d, contig, 'IGH')), f)
+
+if __name__ == '__main__':
+    unittest.main()

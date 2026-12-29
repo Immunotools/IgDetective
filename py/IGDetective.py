@@ -34,6 +34,7 @@ MAXK_CUTOFF = {V: 15 , J: 11}
 ALIGNER = Align.PairwiseAligner()
 
 def InitializeVariables(locus):
+    global SPACER_LENGTH, GENE_TYPES_TOFIND
     if locus == 'IGK':
         SPACER_LENGTH = {V:12, DL:23, DR:12, J:23}
         GENE_TYPES_TOFIND = [V,J]
@@ -41,6 +42,9 @@ def InitializeVariables(locus):
         SPACER_LENGTH = {V:23, DL:12, DR:23, J:12}    
         GENE_TYPES_TOFIND = [V,J]
     if locus == 'TRA':
+        SPACER_LENGTH = {V:23, J:12}
+        GENE_TYPES_TOFIND = [V,J]
+    if locus == 'TRG':
         SPACER_LENGTH = {V:23, J:12}
         GENE_TYPES_TOFIND = [V,J]
     if locus == 'TRB':

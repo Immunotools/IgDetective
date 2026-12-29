@@ -105,7 +105,12 @@ def VisualizeSummary(locus_df, output_fname):
     plt.clf()
 
 def GetRangeBasename(summary_df, idx):
-    return summary_df['Locus'][idx] + '_' + summary_df['Contig'][idx] + '_' + str(summary_df['NumV'][idx]) + 'Vs'
+    same_name = (summary_df['Locus'] == summary_df['Locus'][idx]) & (summary_df['Contig'] == summary_df['Contig'][idx]) & (summary_df['NumV'] == summary_df['NumV'][idx])
+    basename = summary_df['Locus'][idx] + '_' + summary_df['Contig'][idx] + '_' + str(summary_df['NumV'][idx]) + 'Vs'
+    # later pieces of a contig with the same number of V genes get their start position in the name
+    if same_name[same_name].index[0] != idx:
+        basename += '_' + str(summary_df['StartPos'][idx])
+    return basename
 
 def OutputLociToFastaFiles(summary_df, contig_seq_dict, output_dir):
     for i in range(len(summary_df)):

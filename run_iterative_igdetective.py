@@ -35,10 +35,13 @@ def CheckPythonVersionFatal():
         sys.exit(1)
 
 def CheckMinimapFatal():
-    try:
-        subprocess.call(['which', 'minimap2'])
-    except FileNotFoundError:
+    if shutil.which('minimap2') is None:
         print("ERROR: minimap2 was not found. Please install minimap2 and rerun IgDetective")
+        sys.exit(1)
+
+def RunCommand(command_line):
+    if subprocess.call(command_line, shell = True) != 0:
+        print('ERROR: command failed: ' + command_line)
         sys.exit(1)
 
 def PrepareOutputDir(output_dir):
@@ -60,13 +63,13 @@ def GetRange(min_pos, max_pos, seq_len, max_len = 10000000):
 def BuildGenomeIndex(genome_fasta, index_fname):
     # the minimap2 index of the genome is built once and reused by all alignments (same default settings, identical alignments)
     print('Building minimap2 index of ' + genome_fasta + '...')
-    os.system('minimap2 -d ' + index_fname + ' ' + genome_fasta + ' > /dev/null 2>&1')
+    RunCommand('minimap2 -d ' + index_fname + ' ' + genome_fasta + ' > /dev/null 2>&1')
     if not os.path.exists(index_fname):
         print('ERROR: minimap2 could not build the genome index ' + index_fname)
         sys.exit(1)
 
 def AlignIgGenes(genome_fasta, ig_gene_fasta, sam_file, index_fname):
-    os.system('minimap2 -a ' + index_fname + ' ' + ig_gene_fasta + ' -o ' + sam_file + ' > /dev/null 2>&1')
+    RunCommand('minimap2 -a ' + index_fname + ' ' + ig_gene_fasta + ' -o ' + sam_file + ' > /dev/null 2>&1')
 
 def AlignReferenceGenes(align_dir, genome_fasta, ig_gene_dir, output_dir, index_fname):
     ref_gene_dict = dict()
@@ -80,7 +83,7 @@ def AlignReferenceGenes(align_dir, genome_fasta, ig_gene_dir, output_dir, index_
 
 def IdentifyIGContigs(igcontig_dir, alignment_dir, output_dir, genome_fasta):
     match_log = igcontig_dir + '.out'
-    os.system('python py/analyze_matches.py ' + alignment_dir + ' ' + igcontig_dir + ' ' + genome_fasta + ' > ' + match_log)
+    RunCommand('python py/analyze_matches.py ' + alignment_dir + ' ' + igcontig_dir + ' ' + genome_fasta + ' > ' + match_log)
 
 def GetPositionRange(sorted_positions):
     if len(sorted_positions) == 1:
@@ -98,10 +101,9 @@ def GetPositionRange(sorted_positions):
 def GetFastaID(igcontig_dir, contig_id, locus):
     fasta_files = os.listdir(igcontig_dir)
     for f in fasta_files:
-        if f.find(contig_id) == -1:
-            continue
-        loci_str = f.split('_')[0]
-        if loci_str.find(locus) == -1:
+        # files with whole contigs are called <locus>[,<locus>...]_<contig>.fasta
+        loci_str, _, contig_str = f.partition('_')
+        if contig_str != contig_id + '.fasta' or locus not in loci_str.split(','):
             continue
         return os.path.join(igcontig_dir, f)
     return ''
@@ -146,7 +148,7 @@ def RunIgDetective(igcontig_dir, output_dir, ig_gene_dir, locus = 'IGH'):
     igdetective_dir = os.path.join(output_dir, 'predicted_genes_' + locus)
     command_line = 'python py/IGDetective.py -i ' + fasta + ' -o ' + igdetective_dir + ' -m 1 -l ' + locus + ' --ref_dir ' + ig_gene_dir
     print('Running: ' + command_line)
-    os.system(command_line + ' > ' + os.path.join(output_dir, 'predicted_genes_' + locus + '.out'))
+    RunCommand(command_line + ' > ' + os.path.join(output_dir, 'predicted_genes_' + locus + '.out'))
 
 def CombineIGGenes(genes_fasta, igdetective_tsv, output_fasta):
     nucl_seqs = set()
@@ -245,7 +247,7 @@ def UpdateDJGeneDF(df, summary_df, gene_type):
 def CollectLocusSummary(denovo_dir, iter_dir, locus, output_fname):
     gene_dict = dict()
     gene_dict['V'] = os.path.join(os.path.join(iter_dir, locus + 'V_final'), 'genes.tsv')
-    if locus == 'IGH':
+    if locus in ['IGH', 'TRB', 'TRD']:
         gene_dict['D'] = os.path.join(denovo_dir, 'genes_D.tsv')
     gene_dict['J'] = os.path.join(denovo_dir, 'genes_J.tsv')
     gene_order = ['V', 'D', 'J']

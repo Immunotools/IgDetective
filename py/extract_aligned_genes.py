@@ -60,6 +60,7 @@ class Alignment:
         self.gene_seq = ''
         self.gene_id = ''
         self.pi = 0
+        self.start = 0 # start of the gene in the aligned fragment
 
     def Initiate(self, gene_seq, gene_id, pi):
         self.gene_seq = gene_seq
@@ -109,6 +110,7 @@ def ComputeAlignment(aligner, query_list, strand_list, gene_seqs):
         return Alignment(), ''
     alignment = Alignment()
     alignment.Initiate(best_alignment.QuerySeq(), best_gene, best_pi)
+    alignment.start = best_alignment.AlignmentRange()[0]
     return alignment, best_strand
 
 def PrepareOutputDir(output_dir):
@@ -141,7 +143,9 @@ def main(genome_fasta, gene_fasta, output_dir, index_file = None):
     sam_file = os.path.join(output_dir, 'alignment.sam')
     # a prebuilt minimap2 index of the genome (if given) is used instead of re-indexing genome_fasta
     minimap_target = genome_fasta if index_file is None else index_file
-    os.system('minimap2 -a ' + minimap_target + ' ' + gene_fasta + ' -o ' + sam_file + '> /dev/null 2>&1')
+    if os.system('minimap2 -a ' + minimap_target + ' ' + gene_fasta + ' -o ' + sam_file + '> /dev/null 2>&1') != 0:
+        print('ERROR: minimap2 failed on ' + gene_fasta)
+        sys.exit(1)
 
     print('Processing SAM file...')
     position_dict = ProcessSamFile(sam_file)
@@ -152,7 +156,8 @@ def main(genome_fasta, gene_fasta, output_dir, index_file = None):
     contig_dict = dict()
     for r in SeqIO.parse(genome_fasta, 'fasta'):
         if r.id in position_dict:
-            contig_dict[r.id] = str(r.seq)
+            # soft-masked (lower-case) bases would count as mismatches
+            contig_dict[r.id] = str(r.seq).upper()
 
     genes = []
     for r in SeqIO.parse(gene_fasta, 'fasta'):
@@ -170,7 +175,8 @@ def main(genome_fasta, gene_fasta, output_dir, index_file = None):
         for pos in sorted(position_dict[c_id]):
             if pos - prev_pos <= gene_len:
                 continue
-            fragment = contig_seq[max(0, pos - gene_len) : min(len(contig_seq), pos + gene_len)]
+            fragment_start = max(0, pos - gene_len)
+            fragment = contig_seq[fragment_start : min(len(contig_seq), pos + gene_len)]
             fragment_rc = str(Seq(fragment).reverse_complement())
             alignment, strand = ComputeAlignment(aligner, [fragment, fragment_rc], ['+', '-'], genes)
             if alignment.Empty():
@@ -183,7 +189,11 @@ def main(genome_fasta, gene_fasta, output_dir, index_file = None):
 #            print(alignment.gene_seq)
 #            print(aa_seq)
             df['Contig'].append(c_id)
-            df['Pos'].append(pos)
+            # 0-based position of the leftmost base of the gene on the contig
+            gene_pos = fragment_start + alignment.start
+            if strand == '-':
+                gene_pos = fragment_start + len(fragment) - alignment.start - len(alignment.gene_seq)
+            df['Pos'].append(gene_pos)
             df['Seq'].append(alignment.gene_seq)
             df['AASeq'].append(aa_seq)
             df['PI'].append(alignment.pi)
