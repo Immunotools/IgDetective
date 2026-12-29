@@ -4,6 +4,7 @@ a tool for annotation of variable (V), diversity (D), and joining (J) immunoglob
 ## System Requirements
 * Anaconda package manager 4.8.4 or higher. To install Bioconda, see the [setup guide](https://bioconda.github.io/user/install.html#install-conda).
 * Minimap2. To install Minimap2, see the [setup guide](https://anaconda.org/bioconda/minimap2).
+* DIAMOND (optional, recommended). It is used to find V genes that are too different from the reference genes for minimap2. Without it, IgDetective prints a warning and skips this search. To install DIAMOND, see the [setup guide](https://anaconda.org/bioconda/diamond).
 * We have benchmarked IGDetective on Linux and MacOS systems.
 * **BioPython 1.82 and higher**. Testing on lower BioPython versions is in progress.
 
@@ -37,7 +38,7 @@ Each file represents a table describing detected genes using the following colum
 * Pos: a 0-based position in the contig corresponding to the detected gene.
 * Strand: + (direct) or - (reverse-complementary).
 * Sequence: the nucleotide sequence of the gene.
-* Productive (for V and J genes only): True / False. V genes: whether the nucleotide sequence can be translated without stop codons. J genes: whether the gene also has an intact F/W-G-X-G motif, a GT splice donor, and a good RSS. TRD J genes are reported in the TRA file.
+* Productive (for V and J genes only): True / False. V genes: whether the nucleotide sequence can be translated without stop codons. J genes: whether the gene also has an intact F/W-G-X-G motif, a GT splice donor, and a good RSS. TRD J genes are reported in the TRA file. V genes found with both TRA and TRD references are listed once: in the TRD file if a human or mouse TRDV gene is the closest named gene, otherwise in the TRA file. TRAV/DV genes are in the TRA file.
 
 Examples of the txt files can be found in [examples/mDicBic1_igdetective](examples/mDicBic1_igdetective).
 

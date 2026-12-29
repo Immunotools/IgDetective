@@ -20,6 +20,7 @@ import visualization_tools as visual_tools
 import locus_boundaries_refiner as locus_refiner
 import j_genes as j_gene_finder
 import shared_genes
+import v_protein_search
 
 ref_gene_dir = 'datafiles/human_reference_genes'
 
@@ -184,6 +185,33 @@ def FindJGenes(output_dir, loci):
         df.to_csv(os.path.join(locus_dir, 'genes_J.tsv'), sep = '\t', index = False)
         print('# ' + locus + 'J genes: ' + str(len(df)) + ', productive: ' + str(sum(df['productive'])))
 
+# V genes too different from the references for minimap2 are searched on the protein level in the same contig ranges
+# returns a table in the format of the combined genes, with the locus of each gene and the score of its protein hit
+def FindVGenesByProtein(denovo_dir, output_dir, ig_gene_dir, loci):
+    if shutil.which('diamond') is None:
+        print('WARN: diamond was not found, V genes will not be searched by protein similarity. Divergent V genes can be missed')
+        return None
+    ref_genes = ReadGeneDir(ig_gene_dir)
+    rows = []
+    for locus in loci:
+        fasta = os.path.join(denovo_dir, 'combined_contigs_' + locus + '.fasta')
+        # TRD V genes lie in the TRA locus
+        gene_files = [ref_genes[g] for g in [locus + 'V'] + (['TRDV'] if locus == 'TRA' else []) if g in ref_genes]
+        if not os.path.exists(fasta) or len(gene_files) == 0:
+            continue
+        records = list(SeqIO.parse(fasta, 'fasta'))
+        if len(records) == 0:
+            continue
+        for r, genes in zip(records, v_protein_search.FindVGenes([r.seq for r in records], gene_files, output_dir)):
+            prefix, start_str, end_str = r.id.rsplit('|', 2)
+            contig = prefix[len('CONTIG:') : ].rsplit('|GENES:', 1)[0].replace('|', '_')
+            for g in genes:
+                rows.append(['V', contig, g['start'] + int(start_str.split(':')[1]), g['strand'], g['sequence'], True, locus, g['score']])
+    df = pd.DataFrame(rows, columns = ['GeneType', 'Contig', 'Pos', 'Strand', 'Sequence', 'Productive', 'Locus', 'Score'])
+    df.to_csv(os.path.join(output_dir, 'genes_V.tsv'), sep = '\t', index = False)
+    print('# V genes found by protein similarity: ' + str(len(df)))
+    return df
+
 def CombineIGGenes(genes_fasta, igdetective_tsv, output_fasta):
     nucl_seqs = set()
     if os.path.exists(genes_fasta):
@@ -300,9 +328,11 @@ def CollectLocusSummary(denovo_dir, iter_dir, locus):
     sum_df['Locus'] = locus
     return sum_df.sort_values(by=['Contig', 'Pos'], ignore_index = True)
 
-def CombineLocusGenes(igdetect_dir, iter_dir, output_dir, loci):
+def CombineLocusGenes(igdetect_dir, iter_dir, output_dir, loci, protein_genes = None):
     genes = {locus : CollectLocusSummary(os.path.join(igdetect_dir, 'predicted_genes_' + locus), iter_dir, locus) for locus in loci}
     genes['TRA'], genes['TRD'] = shared_genes.SplitTRAandTRD(genes['TRA'], genes['TRD'])
+    if protein_genes is not None:
+        genes = shared_genes.AddProteinGenes(genes, protein_genes)
     txt_files = []
     for locus in loci:
         txt_files.append(os.path.join(output_dir, 'combined_genes_' + locus + '.txt'))
@@ -351,12 +381,17 @@ def main(genome_fasta, output_dir, ig_gene_dir):
             igdetective_tsv = os.path.join(os.path.join(igdetect_dir, 'predicted_genes_' + locus), 'genes_' + gene_type + '.tsv')
             AlignGenesIteratively(ref_gene_fasta, igdetective_tsv, genome_fasta, iter_dir, gene, index_fname)
 
+    print('==== Searching for V genes by protein similarity...')
+    protein_dir = os.path.join(output_dir, 'protein_search')
+    os.mkdir(protein_dir)
+    protein_genes = FindVGenesByProtein(igdetect_dir, protein_dir, ig_gene_dir, loci)
+
     #### the genome index is not needed anymore
     os.remove(index_fname)
 
     #### combine locus genes
     print('==== Combining genes for the same adaptive immune locus...')
-    combined_txt_files = CombineLocusGenes(igdetect_dir, iter_dir, output_dir, loci)
+    combined_txt_files = CombineLocusGenes(igdetect_dir, iter_dir, output_dir, loci, protein_genes)
 
     #### visualization
     print('==== Visualization IG/TR gene counts and positions...')

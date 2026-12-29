@@ -1,6 +1,6 @@
 """Runs IgDetective on a small genome cut from the annotated human IG/TR loci (NCBI NG_ records).
 Usage, from the main folder: python -m unittest discover tests"""
-import gzip, os, sys, tempfile, unittest
+import gzip, os, shutil, sys, tempfile, unittest
 import pandas as pd
 from Bio import SeqIO
 from Bio.Seq import Seq
@@ -12,6 +12,7 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, 'py')]
 import run_iterative_igdetective as igdetective
 import j_genes
 import shared_genes
+import v_protein_search
 
 LOCI = ['IGH', 'IGK', 'IGL', 'TRA', 'TRB', 'TRG', 'TRD']
 
@@ -93,6 +94,37 @@ class SharedGenes(unittest.TestCase):
         d_genes = table([('D', 'c', 100, '+', 'ACGTACGTAC'), ('D', 'c', 100, '-', 'GTACGTACGT'), ('D', 'c', 300, '+', 'ACGTACGTAC'), ('J', 'c', 900, '-', 'ACGT')])
         d_genes = shared_genes.OrientDGenes(d_genes)
         self.assertEqual(list(zip(d_genes.Pos, d_genes.Strand, d_genes.Sequence)), [(100, '-', 'GTACGTACGT'), (300, '-', 'GTACGTACGT'), (900, '-', 'ACGT')])
+
+@unittest.skipIf(shutil.which('diamond') is None, 'diamond is not installed')
+class ProteinSearch(unittest.TestCase):
+    def test_annotated_genes(self):
+        # human loci against the reference genes of tests/data/refs
+        truth = pd.read_csv(os.path.join(DATA, 'mini_genes.tsv'), sep = '\t')
+        with gzip.open(os.path.join(DATA, 'mini_genome.fa.gz'), 'rt') as h:
+            genome = {r.id : str(r.seq) for r in SeqIO.parse(h, 'fasta')}
+        for locus in ['IGH', 'IGK', 'TRA', 'TRB']:
+            t = truth.loc[(truth.locus == locus) & (truth.type == 'V')]
+            contigs = sorted(set(t.contig))
+            refs = [os.path.join(DATA, 'refs', f) for f in sorted(os.listdir(os.path.join(DATA, 'refs'))) if f.split('.')[0] in [locus + 'V'] + (['TRDV'] if locus == 'TRA' else [])]
+            with tempfile.TemporaryDirectory() as d:
+                found = v_protein_search.FindVGenes([genome[c].lower() for c in contigs], refs, d)
+            for c, genes in zip(contigs, found):
+                same = lambda a, g : min(a.end, g['start'] + len(g['sequence'])) - max(a.start, g['start']) > 150
+                functional = [a for a in t.itertuples() if a.contig == c and a.functional == 1]
+self.assertGreaterEqual(sum(any(same(a, g) for g in genes) for a in functional), {'IGK' : 2}.get(locus, 1), locus)
+                for g in genes:
+                    seq = genome[c][g['start'] : g['start'] + len(g['sequence'])]
+                    self.assertEqual(seq if g['strand'] == '+' else str(Seq(seq).reverse_complement()), g['sequence'])
+
+    def test_added_genes(self):
+        genes = {r.id.split('_')[1] : str(r.seq) for r in SeqIO.parse(os.path.join(DATA, 'tra_trd_v_genes.fa'), 'fasta')}
+        columns = ['GeneType', 'Contig', 'Pos', 'Strand', 'Sequence', 'Productive', 'Locus']
+        tables = {l : pd.DataFrame([], columns = columns) for l in LOCI}
+        tables['TRA'] = pd.DataFrame([['V', 'c', 1000, '+', genes['TRAV21'], True, 'TRA']], columns = columns)
+        new = pd.DataFrame([['V', 'c', 1003, '+', genes['TRAV21'][3 : ], True, 'TRA', 200], ['V', 'c', 5000, '+', genes['TRDV1'], True, 'TRA', 200],
+                            ['V', 'c', 9000, '+', genes['TRAV2'], True, 'TRA', 200], ['V', 'c', 9000, '+', genes['TRAV2'], True, 'TRB', 50]], columns = columns + ['Score'])
+        tables = shared_genes.AddProteinGenes(tables, new)
+        self.assertEqual({l : list(t.Pos) for l, t in tables.items() if len(t) != 0}, {'TRA' : [1000, 9000], 'TRD' : [5000]})
 
 class ContigNames(unittest.TestCase):
     def test_similar_names(self):

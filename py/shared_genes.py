@@ -1,4 +1,4 @@
-"""Removes genes that are listed twice: V genes found with both TRA and TRD references, and D genes found on both strands."""
+"""Combines the gene tables of the loci and removes genes that are listed twice: V genes found with both TRA and TRD references, and D genes found on both strands."""
 import os
 
 import pandas as pd
@@ -63,3 +63,23 @@ def OrientDGenes(df):
             drop.add(gene.Index)
         kept.append(place)
     return df.drop(index = sorted(drop))
+
+# V genes of the protein search that overlap no V gene of any locus are added to the table of their locus
+def AddProteinGenes(genes, protein_genes):
+    genes = dict(genes)
+    known = dict()
+    for df in genes.values():
+        for g in df.loc[df['GeneType'] == 'V'].itertuples():
+            known.setdefault(g.Contig, []).append(g)
+    classifier, new_rows = VGeneClassifier(), dict()
+    for g in protein_genes.sort_values('Score', ascending = False, kind = 'stable').itertuples():
+        if any(Overlap(g, k) > 0 for k in known.get(g.Contig, [])):
+            continue
+        known.setdefault(g.Contig, []).append(g)
+        locus = 'TRD' if g.Locus == 'TRA' and classifier.IsTRD(g.Sequence) else g.Locus
+        new_rows.setdefault(locus, []).append([g.GeneType, g.Contig, g.Pos, g.Strand, g.Sequence, g.Productive, locus])
+    for locus, rows in new_rows.items():
+        print('# ' + locus + 'V genes added by the protein search: ' + str(len(rows)))
+        rows = pd.DataFrame(rows, columns = ['GeneType', 'Contig', 'Pos', 'Strand', 'Sequence', 'Productive', 'Locus'])
+        genes[locus] = pd.concat([genes[locus], rows]).sort_values(by = ['Contig', 'Pos'], ignore_index = True)
+    return genes
