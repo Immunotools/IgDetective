@@ -19,6 +19,7 @@ import extract_aligned_genes as gene_finding_tools
 import visualization_tools as visual_tools
 import locus_boundaries_refiner as locus_refiner
 import j_genes as j_gene_finder
+import shared_genes
 
 ref_gene_dir = 'datafiles/human_reference_genes'
 
@@ -277,7 +278,7 @@ def UpdateDJGeneDF(df, summary_df, gene_type):
         summary_df['Productive'].append(df['productive'][i] if gene_type == 'J' else 'NA')
     return summary_df
 
-def CollectLocusSummary(denovo_dir, iter_dir, locus, output_fname):
+def CollectLocusSummary(denovo_dir, iter_dir, locus):
     gene_dict = dict()
     gene_dict['V'] = os.path.join(os.path.join(iter_dir, locus + 'V_final'), 'genes.tsv')
     if locus in ['IGH', 'TRB', 'TRD']:
@@ -297,8 +298,16 @@ def CollectLocusSummary(denovo_dir, iter_dir, locus, output_fname):
             sum_df = UpdateDJGeneDF(df, sum_df, gene_type)
     sum_df = pd.DataFrame(sum_df)
     sum_df['Locus'] = locus
-    sum_df = sum_df.sort_values(by=['Contig', 'Pos'])
-    sum_df.to_csv(output_fname, sep = '\t', index = False)
+    return sum_df.sort_values(by=['Contig', 'Pos'], ignore_index = True)
+
+def CombineLocusGenes(igdetect_dir, iter_dir, output_dir, loci):
+    genes = {locus : CollectLocusSummary(os.path.join(igdetect_dir, 'predicted_genes_' + locus), iter_dir, locus) for locus in loci}
+    genes['TRA'], genes['TRD'] = shared_genes.SplitTRAandTRD(genes['TRA'], genes['TRD'])
+    txt_files = []
+    for locus in loci:
+        txt_files.append(os.path.join(output_dir, 'combined_genes_' + locus + '.txt'))
+        genes[locus].to_csv(txt_files[-1], sep = '\t', index = False)
+    return txt_files
 
 def main(genome_fasta, output_dir, ig_gene_dir):
     #### preparation
@@ -347,11 +356,7 @@ def main(genome_fasta, output_dir, ig_gene_dir):
 
     #### combine locus genes
     print('==== Combining genes for the same adaptive immune locus...')
-    combined_txt_files = []
-    for locus in loci:
-        txt = os.path.join(output_dir, 'combined_genes_' + locus + '.txt')
-        combined_txt_files.append(txt)
-        CollectLocusSummary(os.path.join(igdetect_dir, 'predicted_genes_' + locus), iter_dir, locus, txt)
+    combined_txt_files = CombineLocusGenes(igdetect_dir, iter_dir, output_dir, loci)
 
     #### visualization
     print('==== Visualization IG/TR gene counts and positions...')

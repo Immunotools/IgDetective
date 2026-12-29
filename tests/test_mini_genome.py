@@ -11,6 +11,7 @@ os.chdir(ROOT)
 sys.path[:0] = [ROOT, os.path.join(ROOT, 'py')]
 import run_iterative_igdetective as igdetective
 import j_genes
+import shared_genes
 
 LOCI = ['IGH', 'IGK', 'IGL', 'TRA', 'TRB', 'TRG', 'TRD']
 
@@ -74,6 +75,21 @@ class CattleIGHJ(unittest.TestCase):
                 found[g['start'] + shift] = g['productive']
         self.assertEqual(found, {320133 : False, 320663 : False, 320976 : True, 321888 : True,      # 1-1, 1-3, 1-4, 1-6
                                  508947 : False, 509475 : False, 509755 : True, 510668 : False})    # 2-1, 2-3, 2-4, 2-6
+
+class SharedGenes(unittest.TestCase):
+    def test_human_trdv_genes(self):
+        # annotated human V genes: only TRDV genes belong to TRD, TRAV/DV genes to TRA
+        genes = {r.id.split('_')[1] : str(r.seq) for r in SeqIO.parse(os.path.join(DATA, 'tra_trd_v_genes.fa'), 'fasta')}
+        classifier = shared_genes.VGeneClassifier()
+        self.assertEqual({g for g in genes if classifier.IsTRD(genes[g])}, {g for g in genes if g.upper().startswith('TRDV')})
+
+    def test_tables(self):
+        genes = {r.id.split('_')[1] : str(r.seq) for r in SeqIO.parse(os.path.join(DATA, 'tra_trd_v_genes.fa'), 'fasta')}
+        table = lambda rows : pd.DataFrame(rows, columns = ['GeneType', 'Contig', 'Pos', 'Strand', 'Sequence'])
+        shared = [('V', 'c', 1000, '+', genes['TRAV21']), ('V', 'c', 5000, '+', genes['TRDV1'])]
+        tra, trd = shared_genes.SplitTRAandTRD(table(shared + [('V', 'c', 9000, '+', genes['TRAV38-1'])]), table(shared + [('V', 'd', 1000, '+', genes['TRDV2'])]))
+        self.assertEqual(list(tra.Pos), [1000, 9000])
+        self.assertEqual(list(trd.Contig + trd.Pos.astype(str)), ['c5000', 'd1000'])
 
 class ContigNames(unittest.TestCase):
     def test_similar_names(self):
