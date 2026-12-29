@@ -13,6 +13,7 @@ import run_iterative_igdetective as igdetective
 import j_genes
 import shared_genes
 import v_protein_search
+import locus_boundaries_refiner
 
 LOCI = ['IGH', 'IGK', 'IGL', 'TRA', 'TRB', 'TRG', 'TRD']
 
@@ -125,6 +126,17 @@ class ProteinSearch(unittest.TestCase):
                             ['V', 'c', 9000, '+', genes['TRAV2'], True, 'TRA', 200], ['V', 'c', 9000, '+', genes['TRAV2'], True, 'TRB', 50]], columns = columns + ['Score'])
         tables = shared_genes.AddProteinGenes(tables, new)
         self.assertEqual({l : list(t.Pos) for l, t in tables.items() if len(t) != 0}, {'TRA' : [1000, 9000], 'TRD' : [5000]})
+
+class LocusPieces(unittest.TestCase):
+    def test_far_j_genes(self):
+        ranges = lambda genes : locus_boundaries_refiner.ComputeRanges([p for p, t in genes], [t for p, t in genes])
+        v = [(1000000, 'V'), (1100000, 'V'), (1200000, 'V')]
+        self.assertEqual(ranges(v + [(1700000, 'J'), (1700500, 'J')]), [(0, 4)])
+        self.assertEqual(ranges([(400000, 'J')] + v), [(0, 3)])
+        self.assertEqual(ranges(v + [(2300000, 'J'), (2300500, 'J')]), [(0, 2), (3, 4)])
+        self.assertEqual(ranges(v + [(1700000, 'V'), (1700500, 'J')]), [(0, 2), (3, 4)])
+        self.assertEqual(ranges(v + [(1700000, 'D'), (2200000, 'J')]), [(0, 4)])
+        self.assertEqual(ranges(v + [(1700000, 'D')]), [(0, 2)])
 
 class ContigNames(unittest.TestCase):
     def test_similar_names(self):

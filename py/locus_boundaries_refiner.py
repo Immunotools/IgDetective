@@ -9,23 +9,31 @@ mplt.use('Agg')
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-def ComputeRanges(distances, max_dist = 300000):
+MAX_DIST = 300000           # between neighboring genes of a locus
+MAX_J_DIST = 1000000        # between a cluster with J genes but no V genes and the V genes of its locus, the search range for J genes
+
+# genes sorted by position are split into pieces of a locus; returns indices of the first and the last gene of each piece
+def ComputeRanges(positions, gene_types, max_dist = MAX_DIST, max_j_dist = MAX_J_DIST):
     ranges = []
-    start_idx = -1
-    end_idx = -1
-    for idx, dist in enumerate(distances):
-        if dist <= max_dist:
-            if start_idx == -1:
-                start_idx = idx
-                end_idx = idx
-            end_idx += 1
+    for i, pos in enumerate(positions):
+        if i != 0 and pos - positions[i - 1] <= max_dist:
+            ranges[-1][1] = i
         else:
-            if start_idx != -1:
-                ranges.append((start_idx, end_idx))
-            start_idx = -1
-    if start_idx != -1:
-        ranges.append((start_idx, end_idx))
-    return ranges
+            ranges.append([i, i])
+    has_gene = lambda r, gene_type : gene_type in gene_types[r[0] : r[1] + 1]
+    # J genes can be far from the V genes, e.g. in the IGH loci of elephants; such clusters are joined with the closest piece with V genes
+    joined = []
+    for r in ranges:
+        if not has_gene(r, 'J') or has_gene(r, 'V'):
+            continue
+        dist = lambda v : positions[v[0]] - positions[r[1]] if v[0] > r[1] else positions[r[0]] - positions[v[1]]
+        closest = min([v for v in ranges if has_gene(v, 'V')], key = dist, default = None)
+        if closest is not None and dist(closest) <= max_j_dist:
+            joined.append((min(r[0], closest[0]), max(r[1], closest[1])))
+    for start, end in joined:
+        inside = [r for r in ranges if r[0] <= end and r[1] >= start]
+        ranges = [r for r in ranges if r not in inside] + [[min(r[0] for r in inside), max(r[1] for r in inside)]]
+    return [(start, end) for start, end in sorted(ranges) if start != end]
 
 def ComputeSummaryDF(dfs, contig_len_dict, shift):
     locus_df = {'LocusID' : [], 'Locus' : [], 'Contig' : [], 'StartPos' : [], 'EndPos' : [], 'Length' : [], 'GeneTypes' : [], 'NumV' : [], 'NumProdV' : [], 'FracProdV' : [], 'RelStart' : [], 'RelEnd' : []}
@@ -34,16 +42,14 @@ def ComputeSummaryDF(dfs, contig_len_dict, shift):
         if len(df) == 0:
             continue
         locus = df['Locus'][0]
-        contigs = set(df['Contig'])
+        contigs = sorted(set(df['Contig']))
         for contig in contigs:
             contig_df = df.loc[df['Contig'] == contig]
             if len(contig_df) <= 2:
                 continue
-            positions = sorted(contig_df['Pos'])
-            distances = []
-            for i in range(1, len(positions)):
-                distances.append(positions[i] - positions[i - 1])
-            ranges = ComputeRanges(distances)
+            contig_df = contig_df.sort_values(by = 'Pos')
+            positions = list(contig_df['Pos'])
+            ranges = ComputeRanges(positions, list(contig_df['GeneType']))
             for start_idx, end_idx in ranges:
                 start_pos = positions[start_idx]
                 end_pos = positions[end_idx]

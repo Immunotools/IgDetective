@@ -138,8 +138,9 @@ def OutputLoci(contig_id, contig_seq, loci_bounds, output_dir):
             ighd_bounds = (loci_bounds[('IGH', 'J')][1], loci_bounds[('IGH', 'V')][0])
             reverse = 'True'
         if ighd_bounds[0] > ighd_bounds[1]:
-            print('ERROR: IGHD locus is impossible to localize', contig_id, loci_bounds[('IGH', 'V')], loci_bounds[('IGH', 'J')])
-            sys.exit(1)
+            # V and J genes alternate, e.g. in duplicated loci; this file is not used in further steps
+            print('WARN: IGHD locus is impossible to localize', contig_id, loci_bounds[('IGH', 'V')], loci_bounds[('IGH', 'J')])
+            return
         output_fh = open(output_fname, 'w')
         output_fh.write('>CONTIG:' + contig_id + '|START_POS:' + str(ighd_bounds[0]) + '|END_POS:' + str(ighd_bounds[1]) + '|LOCUS:IGH|GENE:D|REVERSE:' + reverse + '\n')
         output_fh.write(contig_seq[ighd_bounds[0] : ighd_bounds[1]] + '\n')

@@ -86,7 +86,7 @@ def AlignReferenceGenes(align_dir, genome_fasta, ig_gene_dir, output_dir, index_
 
 def IdentifyIGContigs(igcontig_dir, alignment_dir, output_dir, genome_fasta):
     match_log = igcontig_dir + '.out'
-    RunCommand('python py/analyze_matches.py ' + alignment_dir + ' ' + igcontig_dir + ' ' + genome_fasta + ' > ' + match_log)
+    RunCommand(sys.executable + ' py/analyze_matches.py ' + alignment_dir + ' ' + igcontig_dir + ' ' + genome_fasta + ' > ' + match_log)
 
 def GetPositionRange(sorted_positions):
     if len(sorted_positions) == 1:
@@ -126,7 +126,7 @@ def RunIgDetective(igcontig_dir, output_dir, ig_gene_dir, locus = 'IGH'):
         return
     fasta = os.path.join(output_dir, 'combined_contigs_' + locus + '.fasta')
     fh = open(fasta, 'w')
-    contigs = set(igh_df['ContigID'])
+    contigs = sorted(set(igh_df['ContigID']))
     for c in contigs:
         c_df = igh_df.loc[igh_df['ContigID'] == c]
         contig_fasta = GetFastaID(igcontig_dir, c, locus) #os.path.join(igcontig_dir, locus + '_' + str(c) + '.fasta')
@@ -149,7 +149,7 @@ def RunIgDetective(igcontig_dir, output_dir, ig_gene_dir, locus = 'IGH'):
     fh.close()
     # running IgDetective
     igdetective_dir = os.path.join(output_dir, 'predicted_genes_' + locus)
-    command_line = 'python py/IGDetective.py -i ' + fasta + ' -o ' + igdetective_dir + ' -m 1 -g vd -l ' + locus + ' --ref_dir ' + ig_gene_dir
+    command_line = sys.executable + ' py/IGDetective.py -i ' + fasta + ' -o ' + igdetective_dir + ' -m 1 -g vd -l ' + locus + ' --ref_dir ' + ig_gene_dir
     print('Running: ' + command_line)
     RunCommand(command_line + ' > ' + os.path.join(output_dir, 'predicted_genes_' + locus + '.out'))
 
@@ -222,6 +222,7 @@ def CombineIGGenes(genes_fasta, igdetective_tsv, output_fasta):
         for i in range(len(df)):
             nucl_seqs.add(df['gene sequence'][i])
     reduced_seq_list = []
+    nucl_seqs = sorted(nucl_seqs)   # the same order in each run
     for seq1 in nucl_seqs:
         is_substr = False
         for seq2 in nucl_seqs:
