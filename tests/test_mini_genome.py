@@ -111,7 +111,7 @@ class ProteinSearch(unittest.TestCase):
             for c, genes in zip(contigs, found):
                 same = lambda a, g : min(a.end, g['start'] + len(g['sequence'])) - max(a.start, g['start']) > 150
                 functional = [a for a in t.itertuples() if a.contig == c and a.functional == 1]
-self.assertGreaterEqual(sum(any(same(a, g) for g in genes) for a in functional), {'IGK' : 2}.get(locus, 1), locus)
+                self.assertGreaterEqual(sum(any(same(a, g) for g in genes) for a in functional), {'IGK' : 2}.get(locus, 1), locus)
                 for g in genes:
                     seq = genome[c][g['start'] : g['start'] + len(g['sequence'])]
                     self.assertEqual(seq if g['strand'] == '+' else str(Seq(seq).reverse_complement()), g['sequence'])
