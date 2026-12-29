@@ -306,7 +306,7 @@ def CombineLocusGenes(igdetect_dir, iter_dir, output_dir, loci):
     txt_files = []
     for locus in loci:
         txt_files.append(os.path.join(output_dir, 'combined_genes_' + locus + '.txt'))
-        genes[locus].to_csv(txt_files[-1], sep = '\t', index = False)
+        shared_genes.OrientDGenes(genes[locus]).to_csv(txt_files[-1], sep = '\t', index = False)
     return txt_files
 
 def main(genome_fasta, output_dir, ig_gene_dir):

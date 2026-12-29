@@ -90,6 +90,9 @@ class SharedGenes(unittest.TestCase):
         tra, trd = shared_genes.SplitTRAandTRD(table(shared + [('V', 'c', 9000, '+', genes['TRAV38-1'])]), table(shared + [('V', 'd', 1000, '+', genes['TRDV2'])]))
         self.assertEqual(list(tra.Pos), [1000, 9000])
         self.assertEqual(list(trd.Contig + trd.Pos.astype(str)), ['c5000', 'd1000'])
+        d_genes = table([('D', 'c', 100, '+', 'ACGTACGTAC'), ('D', 'c', 100, '-', 'GTACGTACGT'), ('D', 'c', 300, '+', 'ACGTACGTAC'), ('J', 'c', 900, '-', 'ACGT')])
+        d_genes = shared_genes.OrientDGenes(d_genes)
+        self.assertEqual(list(zip(d_genes.Pos, d_genes.Strand, d_genes.Sequence)), [(100, '-', 'GTACGTACGT'), (300, '-', 'GTACGTACGT'), (900, '-', 'ACGT')])
 
 class ContigNames(unittest.TestCase):
     def test_similar_names(self):

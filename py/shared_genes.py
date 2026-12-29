@@ -1,4 +1,4 @@
-"""Removes V genes that are listed twice because they were found with both TRA and TRD references."""
+"""Removes genes that are listed twice: V genes found with both TRA and TRD references, and D genes found on both strands."""
 import os
 
 import pandas as pd
@@ -44,3 +44,22 @@ def SplitTRAandTRD(tra_df, trd_df):
         else:
             drop_trd.add(trd_gene.Index)
     return tra_df.drop(index = sorted(drop_tra)), trd_df.drop(index = sorted(drop_trd))
+
+# the RSSs of a D gene look alike on both strands, so D genes are given on the strand of the closest J (or V) gene, each once
+def OrientDGenes(df):
+    df = df.copy()
+    drop, kept = set(), []
+    for gene in df.loc[df['GeneType'] == 'D'].itertuples():
+        for gene_type in ['J', 'V']:
+            others = df.loc[(df['GeneType'] == gene_type) & (df['Contig'] == gene.Contig)]
+            if len(others) != 0:
+                strand = others.loc[(others['Pos'] - gene.Pos).abs().idxmin(), 'Strand']
+                if strand != gene.Strand:
+                    df.loc[gene.Index, 'Strand'] = strand
+                    df.loc[gene.Index, 'Sequence'] = str(Seq(gene.Sequence).reverse_complement())
+                break
+        place = (gene.Contig, gene.Pos, len(gene.Sequence))
+        if place in kept:
+            drop.add(gene.Index)
+        kept.append(place)
+    return df.drop(index = sorted(drop))
