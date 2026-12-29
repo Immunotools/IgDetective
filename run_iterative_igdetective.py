@@ -18,6 +18,7 @@ sys.path.append('py')
 import extract_aligned_genes as gene_finding_tools
 import visualization_tools as visual_tools
 import locus_boundaries_refiner as locus_refiner
+import j_genes as j_gene_finder
 
 ref_gene_dir = 'datafiles/human_reference_genes'
 
@@ -146,9 +147,41 @@ def RunIgDetective(igcontig_dir, output_dir, ig_gene_dir, locus = 'IGH'):
     fh.close()
     # running IgDetective
     igdetective_dir = os.path.join(output_dir, 'predicted_genes_' + locus)
-    command_line = 'python py/IGDetective.py -i ' + fasta + ' -o ' + igdetective_dir + ' -m 1 -l ' + locus + ' --ref_dir ' + ig_gene_dir
+    command_line = 'python py/IGDetective.py -i ' + fasta + ' -o ' + igdetective_dir + ' -m 1 -g vd -l ' + locus + ' --ref_dir ' + ig_gene_dir
     print('Running: ' + command_line)
     RunCommand(command_line + ' > ' + os.path.join(output_dir, 'predicted_genes_' + locus + '.out'))
+
+# J genes are searched in the same contig ranges as V and D genes, using the scoring model in py/j_genes.py
+def FindJGenes(output_dir, loci):
+    models = j_gene_finder.LoadModels()
+    genes = []
+    for locus in loci:
+        fasta = os.path.join(output_dir, 'combined_contigs_' + locus + '.fasta')
+        if locus not in models or not os.path.exists(fasta):
+            continue
+        for r in SeqIO.parse(fasta, 'fasta'):
+            contig, start_str, end_str = r.id.rsplit('|', 2)
+            range_start = int(start_str.split(':')[1])
+            for g in j_gene_finder.FindJGenes(r.seq, models[locus]):
+                genes.append(dict(g, locus = locus, contig = contig.rsplit('|GENES:', 1)[0], reference = r.id, range_start = range_start,
+                                  start = g['start'] + range_start, end = g['end'] + range_start))
+    genes = j_gene_finder.ResolveSharedGenes(genes)
+    for locus in loci:
+        locus_dir = os.path.join(output_dir, 'predicted_genes_' + locus)
+        if locus not in models or not os.path.exists(locus_dir):
+            continue
+        df = {'reference contig' : [], 'strand' : [], 'heptamer' : [], 'spacer length' : [], 'nonamer' : [], 'start of gene' : [], 'end of gene' : [],
+              'score' : [], 'RSS score' : [], 'productive' : [], 'gene sequence' : [], 'protein sequence' : []}
+        for g in genes:
+            if g['locus'] != locus:
+                continue
+            row = [g['reference'], g['strand'], g['heptamer'], g['spacer'], g['nonamer'], g['start'] - g['range_start'], g['end'] - g['range_start'] - 1,
+                   round(g['score'], 1), round(g['rss_score'], 1), g['productive'], g['sequence'], g['protein']]
+            for column, value in zip(df, row):
+                df[column].append(value)
+        df = pd.DataFrame(df)
+        df.to_csv(os.path.join(locus_dir, 'genes_J.tsv'), sep = '\t', index = False)
+        print('# ' + locus + 'J genes: ' + str(len(df)) + ', productive: ' + str(sum(df['productive'])))
 
 def CombineIGGenes(genes_fasta, igdetective_tsv, output_fasta):
     nucl_seqs = set()
@@ -241,7 +274,7 @@ def UpdateDJGeneDF(df, summary_df, gene_type):
         summary_df['Pos'].append(start_pos + df['start of gene'][i])
         summary_df['Strand'].append(df['strand'][i])
         summary_df['Sequence'].append(df['gene sequence'][i])
-        summary_df['Productive'].append('NA')
+        summary_df['Productive'].append(df['productive'][i] if gene_type == 'J' else 'NA')
     return summary_df
 
 def CollectLocusSummary(denovo_dir, iter_dir, locus, output_fname):
@@ -292,6 +325,8 @@ def main(genome_fasta, output_dir, ig_gene_dir):
     os.mkdir(igdetect_dir)
     for locus in loci:
         RunIgDetective(igcontig_dir, igdetect_dir, ig_gene_dir, locus)
+    print('==== Searching for J genes...')
+    FindJGenes(igdetect_dir, loci)
 
     #### aligning IG genes
     ig_genes = ReadGeneDir(ig_gene_dir)

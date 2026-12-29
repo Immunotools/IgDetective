@@ -37,7 +37,7 @@ Each file represents a table describing detected genes using the following colum
 * Pos: a 0-based position in the contig corresponding to the detected gene.
 * Strand: + (direct) or - (reverse-complementary).
 * Sequence: the nucleotide sequence of the gene.
-* Productive (for V genes only!): True / False depending on whether or not the nucleotide gene sequence can translated without stop codons. 
+* Productive (for V and J genes only): True / False. V genes: whether the nucleotide sequence can be translated without stop codons. J genes: whether the gene also has an intact F/W-G-X-G motif, a GT splice donor, and a good RSS. TRD J genes are reported in the TRA file.
 
 Examples of the txt files can be found in [examples/mDicBic1_igdetective](examples/mDicBic1_igdetective).
 

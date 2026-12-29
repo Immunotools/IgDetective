@@ -53,9 +53,14 @@ class MiniGenome(unittest.TestCase):
         pd.testing.assert_frame_equal(self.genes, run(self.tmp.name, 'lower', str.lower))
 
     def test_genes_found(self):
-        least = {('IGH', 'J') : 5, ('IGK', 'J') : 4, ('IGL', 'J') : 5, ('TRA', 'J') : 25, ('TRB', 'J') : 2, ('TRB', 'D') : 1}
+        least = {('IGH', 'J') : 6, ('IGK', 'J') : 5, ('IGL', 'J') : 7, ('TRA', 'J') : 57, ('TRB', 'J') : 13, ('TRG', 'J') : 5, ('TRB', 'D') : 1}
         for (locus, gene_type), n in least.items():
             self.assertGreaterEqual(count_found(self.genes, self.truth, locus, gene_type), n, (locus, gene_type))
+
+    def test_j_genes_match_annotated_ones(self):
+        for g in self.genes.loc[(self.genes.GeneType == 'J') & (self.genes.Locus != 'TRG')].itertuples():
+            t = self.truth.loc[(self.truth.locus == g.Locus) & (self.truth.type == 'J') & (self.truth.start < g.Pos + len(g.Sequence)) & (self.truth.end > g.Pos)]
+            self.assertEqual(len(t), 1, (g.Locus, g.Pos))
 
 class ContigNames(unittest.TestCase):
     def test_similar_names(self):
