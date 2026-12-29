@@ -10,6 +10,7 @@ DATA = os.path.join(ROOT, 'tests', 'data')
 os.chdir(ROOT)
 sys.path[:0] = [ROOT, os.path.join(ROOT, 'py')]
 import run_iterative_igdetective as igdetective
+import j_genes
 
 LOCI = ['IGH', 'IGK', 'IGL', 'TRA', 'TRB', 'TRG', 'TRD']
 
@@ -61,6 +62,18 @@ class MiniGenome(unittest.TestCase):
         for g in self.genes.loc[(self.genes.GeneType == 'J') & (self.genes.Locus != 'TRG')].itertuples():
             t = self.truth.loc[(self.truth.locus == g.Locus) & (self.truth.type == 'J') & (self.truth.start < g.Pos + len(g.Sequence)) & (self.truth.end > g.Pos)]
             self.assertEqual(len(t), 1, (g.Locus, g.Pos))
+
+class CattleIGHJ(unittest.TestCase):
+    # two clusters of six genes in KT723008; IMGT lists IGHJ1-4, 1-6 and 2-4 as functional
+    def test_genes(self):
+        model = j_genes.LoadModels()['IGH']
+        found = dict()
+        for r in SeqIO.parse(os.path.join(DATA, 'cattle_ighj.fa'), 'fasta'):
+            shift = int(r.id.split('_')[1])
+            for g in j_genes.FindJGenes(r.seq, model):
+                found[g['start'] + shift] = g['productive']
+        self.assertEqual(found, {320133 : False, 320663 : False, 320976 : True, 321888 : True,      # 1-1, 1-3, 1-4, 1-6
+                                 508947 : False, 509475 : False, 509755 : True, 510668 : False})    # 2-1, 2-3, 2-4, 2-6
 
 class ContigNames(unittest.TestCase):
     def test_similar_names(self):

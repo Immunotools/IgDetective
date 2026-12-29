@@ -17,6 +17,7 @@ from Bio.Seq import Seq
 MODEL_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'datafiles', 'j_gene_model.json')
 MIN_SCORE = 24.
 MIN_RSS_SCORE = -1.         # any candidate
+MIN_HEPTAMER_SCORE = -9.    # low, so that genes with a broken heptamer are found and reported as not productive
 MIN_PRODUCTIVE_RSS = 6.01   # J genes called productive
 FR4_LENGTHS = (31, 34, 37)  # from the F/W codon to the splice donor
 MAX_FR4_OFFSET = 52         # from the heptamer to the F/W codon
@@ -80,7 +81,7 @@ def FindOnStrand(seq, model):
     nonamer_score, spacer_idx = BestOf([Shift(nonamer, -7 - s - 9) - (0. if s == spacers[0] else 3.) for s in spacers])
     rss = heptamer + nonamer_score
     starts = np.arange(LEFT, n - RIGHT)
-    starts = starts[(heptamer[starts] >= -2) & (rss[starts] >= MIN_RSS_SCORE)]
+    starts = starts[(heptamer[starts] >= MIN_HEPTAMER_SCORE) & (rss[starts] >= MIN_RSS_SCORE)]
     if len(starts) == 0:
         return []
     core_score, offset_idx = BestOf([core[starts + d] - (1. if d < 3 else 0.) for d in range(2, MAX_FR4_OFFSET)])
