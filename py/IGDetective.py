@@ -14,6 +14,7 @@ from multiprocessing import Pool
 from multiprocessing import get_context
 
 import extract_aligned_genes as align_utils
+from similar_genes import SimilarGenes
 
 #INITIALIZE VARIABLES, default = IGH
 V = 'V'
@@ -72,6 +73,7 @@ RSS_MODE = False
 REF_GENE_DIR = 'datafiles/mammal_reference_genes'
 help_flag = False
 NUM_THREADS = 1
+REQUESTED_GENES = 'VDJ'
 try:
     arguments, values = getopt.getopt(argumentList, options, long_options)
     for currentArgument, currentValue in arguments:
@@ -109,6 +111,9 @@ try:
         elif currentArgument in ("-r", "--rss_only"):
             RSS_MODE = True
 
+        elif currentArgument in ("-g", "--genes_type"):
+            REQUESTED_GENES = str(currentValue).upper()
+
         elif currentArgument == "--ref_dir":
             REF_GENE_DIR = str(currentValue)
 
@@ -124,6 +129,8 @@ if force_output == True:
 if not os.path.exists(OUTPUT_PATH):
     os.makedirs(OUTPUT_PATH)
     
+GENE_TYPES_TOFIND = [g for g in GENE_TYPES_TOFIND if g in REQUESTED_GENES]
+
 #create signal types from gene types
 SIGNAL_TYPES = []
 if V in GENE_TYPES_TOFIND:
@@ -330,6 +337,9 @@ def align_fragment_to_genes(fragments, canon_genes, scoring_scheme, gene):
     parallel_alignments = []
     pis = []
     alignment_lens = []
+    aligned_pairs = []
+    # J genes are few and too short to be compared by k-mers
+    similar_genes = SimilarGenes(canon_genes) if gene == V else SimilarGenes(canon_genes, len(canon_genes))
 
 # non-parallel version
 #    alignment_results = []
@@ -342,7 +352,9 @@ def align_fragment_to_genes(fragments, canon_genes, scoring_scheme, gene):
 #            alignment_results.append(ComputeAlignment(seq_A, seq_B))    
 
     for i in range(0,len(fragments)):
-        for j in range(0,len(canon_genes)):
+        strands = [str(fragments[i]).upper(), str(Seq(str(fragments[i]).upper()).reverse_complement())]
+        for j in sorted(set(sum(similar_genes.Select(strands), []))):
+            aligned_pairs.append((i, j))
             seq_A = fragments[i]
             seq_B = canon_genes[j]
             if len(seq_A) == 0:
@@ -359,9 +371,12 @@ def align_fragment_to_genes(fragments, canon_genes, scoring_scheme, gene):
         pis.append(bio_align.PI())
         alignment_lens.append(len(bio_align))
         
-    # results are in fragment-major order, so they can be reshaped directly into fragments x genes matrices
-    pi_mat = np.array(pis, dtype = float).reshape((len(fragments), len(canon_genes)))
-    alig_len_mat = np.array(alignment_lens, dtype = float).reshape((len(fragments), len(canon_genes)))
+    # pairs that were not aligned keep 0
+    pi_mat = np.zeros((len(fragments), len(canon_genes)))
+    alig_len_mat = np.zeros((len(fragments), len(canon_genes)))
+    for (i, j), pi, alignment_len in zip(aligned_pairs, pis, alignment_lens):
+        pi_mat[i][j] = pi
+        alig_len_mat[i][j] = alignment_len
     return pi_mat , alig_len_mat
 
   

@@ -6,6 +6,8 @@ from Bio import SeqIO
 from Bio import Align
 from Bio.Seq import Seq
 
+from similar_genes import SimilarGenes
+
 class BioAlign:
     def __init__(self, alignment):
         self.alignment = alignment
@@ -83,13 +85,14 @@ def SetupAligner(aligner):
     aligner.query_end_open_gap_score = 0
     aligner.query_end_extend_gap_score = 0
 
-def ComputeAlignment(aligner, query_list, strand_list, gene_seqs):
+def ComputeAlignment(aligner, query_list, strand_list, gene_seqs, similar_genes):
     best_alignment = ''
     best_pi = 0
     best_gene = ''
     best_strand = ''
-    for query, strand in zip(query_list, strand_list):
-        for gene in gene_seqs:
+    for query, strand, gene_ids in zip(query_list, strand_list, similar_genes.Select(query_list)):
+        for gene_id in gene_ids:
+            gene = gene_seqs[gene_id]
             alignments = aligner.align(query, gene.seq)
             no_alignments = True
             for a in alignments:
@@ -166,6 +169,7 @@ def main(genome_fasta, gene_fasta, output_dir, index_file = None):
 
     aligner = Align.PairwiseAligner()
     SetupAligner(aligner)
+    similar_genes = SimilarGenes([gene.seq for gene in genes])
 
     gene_len = 400 #max([len(gene) for gene in genes])
     df = {'Contig' : [], 'Pos' : [], 'Seq' : [], 'AASeq' : [], 'PI' : [], 'BestHit' : [], 'Productive' : [], 'Strand' : []}
@@ -178,7 +182,7 @@ def main(genome_fasta, gene_fasta, output_dir, index_file = None):
             fragment_start = max(0, pos - gene_len)
             fragment = contig_seq[fragment_start : min(len(contig_seq), pos + gene_len)]
             fragment_rc = str(Seq(fragment).reverse_complement())
-            alignment, strand = ComputeAlignment(aligner, [fragment, fragment_rc], ['+', '-'], genes)
+            alignment, strand = ComputeAlignment(aligner, [fragment, fragment_rc], ['+', '-'], genes, similar_genes)
             if alignment.Empty():
                 continue
             aa_seq = str(Seq(alignment.gene_seq).translate())
