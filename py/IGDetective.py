@@ -30,6 +30,8 @@ SPACER_LENGTH = {V:23 , DL:12 , DR:12 , J:23}
 GENE_LENGTH = {V: 350 , J: 70, D:150}
 ALIGNMENT_EXTENSION = {V:REV , J:FWD, D:None}
 PI_CUTOFF = {'strict' : {V: 70, J: 70} , 'relax': {V: 60 ,J: 65}}
+# MAXK_CUTOFF has no effect: it is compared with the length of the alignment. Comparing the longest common k-mer instead
+# loses V pseudogenes that only this search finds (9 of 11 calls lost this way in 4 rodent IGK loci were real V genes)
 MAXK_CUTOFF = {V: 15 , J: 11}
 
 ALIGNER = Align.PairwiseAligner()
