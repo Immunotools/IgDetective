@@ -269,6 +269,8 @@ def AlignGenesIteratively(ref_gene_fasta, igdetective_tsv, genome_fasta, output_
             break
         prev_iter_seqs = curr_iter_seqs
         prev_fasta = curr_iter_fasta
+    if len(num_gene_dict) == 0:
+        return
     best_iter = sorted(num_gene_dict, key = lambda x : num_gene_dict[x], reverse = True)[0]
     os.system('cp -r ' + best_iter + ' ' + os.path.join(output_dir, gene_type + '_final'))
 

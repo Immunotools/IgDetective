@@ -16,6 +16,9 @@ def OutputHeatmap(filenames, output_fname):
         for contig in contig_set:
             if contig not in contigs:
                 contigs.append(contig)
+    if len(contigs) == 0:
+        print('WARN: no genes were found')
+        return
     matrix = []
     annot_matrix = []
     for contig in contigs:
