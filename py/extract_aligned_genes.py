@@ -138,6 +138,17 @@ def ProcessSamFile(sam_file):
             position_dict[contig_id].append(pos)
     return position_dict
 
+# the first and the last position of hits to the same gene; a hit can start upstream of the gene,
+# so a fragment around the first position only could miss the end of the gene
+def GroupPositions(positions, gene_len):
+    groups = []
+    for pos in sorted(positions):
+        if len(groups) != 0 and pos - groups[-1][0] <= gene_len:
+            groups[-1][1] = pos
+        else:
+            groups.append([pos, pos])
+    return groups
+
 def main(genome_fasta, gene_fasta, output_dir, index_file = None):
     PrepareOutputDir(output_dir)
 
@@ -175,12 +186,9 @@ def main(genome_fasta, gene_fasta, output_dir, index_file = None):
     df = {'Contig' : [], 'Pos' : [], 'Seq' : [], 'AASeq' : [], 'PI' : [], 'BestHit' : [], 'Productive' : [], 'Strand' : []}
     for c_id in position_dict:
         contig_seq = contig_dict[c_id]
-        prev_pos = -1
-        for pos in sorted(position_dict[c_id]):
-            if pos - prev_pos <= gene_len:
-                continue
+        for pos, last_pos in GroupPositions(position_dict[c_id], gene_len):
             fragment_start = max(0, pos - gene_len)
-            fragment = contig_seq[fragment_start : min(len(contig_seq), pos + gene_len)]
+            fragment = contig_seq[fragment_start : min(len(contig_seq), last_pos + gene_len)]
             fragment_rc = str(Seq(fragment).reverse_complement())
             alignment, strand = ComputeAlignment(aligner, [fragment, fragment_rc], ['+', '-'], genes, similar_genes)
             if alignment.Empty():
@@ -204,7 +212,6 @@ def main(genome_fasta, gene_fasta, output_dir, index_file = None):
             df['BestHit'].append(alignment.gene_id)
             df['Productive'].append(aa_seq.find('*') == -1)
             df['Strand'].append(strand)
-            prev_pos = pos
 
     df = pd.DataFrame(df)
     df.to_csv(os.path.join(output_dir, 'genes.tsv'), index = False, sep = '\t')
