@@ -176,6 +176,17 @@ class LocusPieces(unittest.TestCase):
         self.assertEqual(ranges(v + [(1700000, 'D'), (1800000, 'J'), (1800500, 'J')]), [(0, 5)])
         self.assertEqual(ranges(v + [(1700000, 'D')]), [(0, 2)])
 
+class ReferenceGenes(unittest.TestCase):
+    # V genes with a piece of a repeat give calls on the other copies of the repeat
+    def test_no_alu(self):
+        alu = 'GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGGGAGGCCGAGGCGGGCGGATCACGAGGTCAGGAGATCGAGACCATCCTG'
+        kmers = {alu[i : i + 16] for i in range(len(alu) - 15)}
+        ref_dir = os.path.join('datafiles', 'mammal_reference_genes')
+        for f in os.listdir(ref_dir):
+            for r in SeqIO.parse(os.path.join(ref_dir, f), 'fasta'):
+                for seq in [str(r.seq).upper(), str(r.seq.upper().reverse_complement())]:
+                    self.assertFalse(any(seq[i : i + 16] in kmers for i in range(len(seq) - 15)), r.id)
+
 class ContigNames(unittest.TestCase):
     def test_similar_names(self):
         with tempfile.TemporaryDirectory() as d:
