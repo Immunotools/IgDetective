@@ -14,6 +14,7 @@ import j_genes
 import shared_genes
 import v_protein_search
 import locus_boundaries_refiner
+import extract_aligned_genes as gene_finding
 
 LOCI = ['IGH', 'IGK', 'IGL', 'TRA', 'TRB', 'TRG', 'TRD']
 
@@ -142,15 +143,22 @@ class ProteinSearch(unittest.TestCase):
         tables = shared_genes.AddProteinGenes(tables, new)
         self.assertEqual({l : list(t.Pos) for l, t in tables.items() if len(t) != 0}, {'TRA' : [1000, 9000], 'TRD' : [5000]})
 
+class VGenePlaces(unittest.TestCase):
+    def test_hit_upstream_of_the_gene(self):
+        # hits up to 400 bp upstream of a gene must not cut off its end
+        group = gene_finding.GroupPositions([1000, 1250, 1400, 1401, 5000], 400)
+        self.assertEqual(group, [[1000, 1400], [1401, 1401], [5000, 5000]])
+
 class LocusPieces(unittest.TestCase):
     def test_far_j_genes(self):
         ranges = lambda genes : locus_boundaries_refiner.ComputeRanges([p for p, t in genes], [t for p, t in genes])
         v = [(1000000, 'V'), (1100000, 'V'), (1200000, 'V')]
         self.assertEqual(ranges(v + [(1700000, 'J'), (1700500, 'J')]), [(0, 4)])
-        self.assertEqual(ranges([(400000, 'J')] + v), [(0, 3)])
+        self.assertEqual(ranges([(400000, 'J'), (400500, 'J')] + v), [(0, 4)])
+        self.assertEqual(ranges([(400000, 'J')] + v), [(1, 3)])   # a single J gene
         self.assertEqual(ranges(v + [(2300000, 'J'), (2300500, 'J')]), [(0, 2), (3, 4)])
         self.assertEqual(ranges(v + [(1700000, 'V'), (1700500, 'J')]), [(0, 2), (3, 4)])
-        self.assertEqual(ranges(v + [(1700000, 'D'), (2200000, 'J')]), [(0, 4)])
+        self.assertEqual(ranges(v + [(1700000, 'D'), (1800000, 'J'), (1800500, 'J')]), [(0, 5)])
         self.assertEqual(ranges(v + [(1700000, 'D')]), [(0, 2)])
 
 class ContigNames(unittest.TestCase):

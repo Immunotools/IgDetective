@@ -24,7 +24,8 @@ def ComputeRanges(positions, gene_types, max_dist = MAX_DIST, max_j_dist = MAX_J
     # J genes can be far from the V genes, e.g. in the IGH loci of elephants; such clusters are joined with the closest piece with V genes
     joined = []
     for r in ranges:
-        if not has_gene(r, 'J') or has_gene(r, 'V'):
+        # a single J gene that far away is not enough evidence
+        if gene_types[r[0] : r[1] + 1].count('J') < 2 or has_gene(r, 'V'):
             continue
         dist = lambda v : positions[v[0]] - positions[r[1]] if v[0] > r[1] else positions[r[0]] - positions[v[1]]
         closest = min([v for v in ranges if has_gene(v, 'V')], key = dist, default = None)
