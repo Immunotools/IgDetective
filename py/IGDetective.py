@@ -235,7 +235,8 @@ def combine_D_RSS(D_left_idx , D_right_idx, input_seq_dict, strand, Dgene_len = 
                     right_heptamer = dl[0]
                     left_heptamer = dr[0]
        
-                if right_heptamer-(left_heptamer+7) <= Dgene_len and left_heptamer < right_heptamer:
+                # heptamers that touch or overlap have no D gene between them
+                if 0 < right_heptamer-(left_heptamer+7) <= Dgene_len:
                     rss_resultset[contig].append((dl[0] , dl[1], dr[0], dr[1]))
     return rss_resultset
 

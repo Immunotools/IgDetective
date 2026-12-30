@@ -28,6 +28,8 @@ The optional flag `-c` / `--class` specifies the species class of the genome and
 ```
 python run_iterative_igdetective.py genome.fasta output_dir -c mammal
 ```
+If a run stopped after the message `Combining genes for the same adaptive immune locus`, its last steps can be repeated without the searches by adding `--finish` to the same command.
+
 Please note that **IGDetective overwrites the output directory**, so make sure that it does not contain important files.
 
 ## Output format

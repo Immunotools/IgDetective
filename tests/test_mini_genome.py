@@ -56,6 +56,21 @@ class MiniGenome(unittest.TestCase):
     def test_soft_masked_genome_gives_the_same_genes(self):
         pd.testing.assert_frame_equal(self.genes, run(self.tmp.name, 'lower', str.lower))
 
+    def test_finish(self):
+        # a D gene without a sequence, as earlier versions could write, and a run that stopped before the last steps
+        out = os.path.join(self.tmp.name, 'upper')
+        files = [os.path.join(out, 'combined_genes_' + l + '.txt') for l in LOCI] + [os.path.join(out, 'refined_ig_loci', 'summary.csv')]
+        before = [open(f).read() for f in files]
+        d_file = os.path.join(out, 'denovo_search', 'predicted_genes_TRB', 'genes_D.tsv')
+        d_genes = pd.read_csv(d_file, sep = '\t')
+        empty = d_genes.iloc[ : 1].copy()
+        empty['gene sequence'] = ''
+        pd.concat([d_genes, empty]).to_csv(d_file, sep = '\t', index = False)
+        for f in files:
+            os.remove(f)
+        igdetective.FinishRun(os.path.join(self.tmp.name, 'upper.fa'), out)
+        self.assertEqual([open(f).read() for f in files], before)
+
     def test_genes_found(self):
         least = {('IGH', 'J') : 6, ('IGK', 'J') : 5, ('IGL', 'J') : 7, ('TRA', 'J') : 57, ('TRB', 'J') : 13, ('TRG', 'J') : 5, ('TRB', 'D') : 1}
         for (locus, gene_type), n in least.items():
