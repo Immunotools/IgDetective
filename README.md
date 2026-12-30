@@ -30,6 +30,12 @@ python run_iterative_igdetective.py genome.fasta output_dir -c mammal
 ```
 If a run stopped after the message `Combining genes for the same adaptive immune locus`, its last steps can be repeated without the searches by adding `--finish` to the same command.
 
+In the end of a successful run, IgDetective removes its intermediate files: `initial_alignments`, `iterative_search`, and `denovo_search`. Add `--keep-files` to keep them. A run that stops with an error keeps them too. To remove these files from runs of earlier versions, type:
+```
+python clean_finished_runs.py output_dir1 output_dir2 ...
+```
+This shows which runs are finished and how much space their files take. Add `--delete` to remove the files. Unfinished runs are skipped.
+
 Please note that **IGDetective overwrites the output directory**, so make sure that it does not contain important files.
 
 ## Output format

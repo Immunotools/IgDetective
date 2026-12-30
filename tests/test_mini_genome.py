@@ -12,6 +12,7 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, 'py')]
 import run_iterative_igdetective as igdetective
 import j_genes
 import shared_genes
+import clean_finished_runs
 import v_protein_search
 import locus_boundaries_refiner
 import extract_aligned_genes as gene_finding
@@ -22,7 +23,7 @@ def run(folder, name, change = str):
     fasta, out = os.path.join(folder, name + '.fa'), os.path.join(folder, name)
     with gzip.open(os.path.join(DATA, 'mini_genome.fa.gz'), 'rt') as h, open(fasta, 'w') as o:
         o.writelines(l if l[0] == '>' else change(l) for l in h)
-    igdetective.main(fasta, out, os.path.join(DATA, 'refs'))
+    igdetective.main(fasta, out, os.path.join(DATA, 'refs'), keep_files = True)
     df = pd.concat([pd.read_csv(os.path.join(out, 'combined_genes_' + l + '.txt'), sep = '\t', dtype = {'Contig' : str}) for l in LOCI])
     return df.reset_index(drop = True)
 
@@ -69,6 +70,20 @@ class MiniGenome(unittest.TestCase):
         pd.concat([d_genes, empty]).to_csv(d_file, sep = '\t', index = False)
         for f in files:
             os.remove(f)
+        # an unfinished run is not cleaned
+        clean_finished_runs.main([out], True)
+        self.assertTrue(os.path.exists(d_file))
+        igdetective.FinishRun(os.path.join(self.tmp.name, 'upper.fa'), out, keep_files = True)
+        self.assertEqual([open(f).read() for f in files], before)
+        # only the intermediate files are removed, and only if this is asked for
+        list_files = lambda : {os.path.relpath(os.path.join(d, f), out) for d, _, names in os.walk(out) for f in names}
+        all_files = list_files()
+        clean_finished_runs.main([out], False)
+        self.assertEqual(list_files(), all_files)
+        clean_finished_runs.main([out], True)
+        self.assertEqual(list_files(), {f for f in all_files if f.split(os.sep)[0] not in ['initial_alignments', 'iterative_search', 'denovo_search']})
+        self.assertNotEqual(list_files(), all_files)
+        # nothing happens to a run that is finished and cleaned
         igdetective.FinishRun(os.path.join(self.tmp.name, 'upper.fa'), out)
         self.assertEqual([open(f).read() for f in files], before)
 

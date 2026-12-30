@@ -21,6 +21,7 @@ import locus_boundaries_refiner as locus_refiner
 import j_genes as j_gene_finder
 import shared_genes
 import v_protein_search
+import output_cleaner
 
 LOCI = ['IGH', 'IGK', 'IGL', 'TRA', 'TRB', 'TRG', 'TRD']
 
@@ -347,7 +348,7 @@ def CombineLocusGenes(igdetect_dir, iter_dir, output_dir, loci, protein_genes = 
         shared_genes.OrientDGenes(genes[locus]).to_csv(txt_files[-1], sep = '\t', index = False)
     return txt_files
 
-def main(genome_fasta, output_dir, ig_gene_dir):
+def main(genome_fasta, output_dir, ig_gene_dir, keep_files = False):
     #### preparation
     CheckPythonVersionFatal()
     CheckMinimapFatal()
@@ -396,10 +397,10 @@ def main(genome_fasta, output_dir, ig_gene_dir):
 
     #### the genome index is not needed anymore
     os.remove(index_fname)
-    CombineResults(genome_fasta, output_dir, protein_genes)
+    CombineResults(genome_fasta, output_dir, protein_genes, keep_files)
 
 # the last steps, which need only the results of the searches
-def CombineResults(genome_fasta, output_dir, protein_genes):
+def CombineResults(genome_fasta, output_dir, protein_genes, keep_files = False):
     igcontig_dir, igdetect_dir, iter_dir = [os.path.join(output_dir, d) for d in ['ig_contigs', 'denovo_search', 'iterative_search']]
     loci = LOCI
 
@@ -423,37 +424,45 @@ def CombineResults(genome_fasta, output_dir, protein_genes):
 
     #### cleanup
     CleanLargeContigs(igcontig_dir)
+    if not keep_files:
+        output_cleaner.RemoveIntermediateFiles(output_dir)
 
     #### the end
     print('Thank you for using IgDetective!')
 
 # finishes a run that stopped after all searches were done
-def FinishRun(genome_fasta, output_dir):
-    if not os.path.isdir(os.path.join(output_dir, 'protein_search')) or os.path.exists(os.path.join(output_dir, 'genome_index.mmi')):
+def FinishRun(genome_fasta, output_dir, keep_files = False):
+    needed_dirs = [os.path.join(output_dir, d) for d in ['denovo_search', 'iterative_search', 'protein_search']]
+    if output_cleaner.FindProblem(output_dir) == '' and not all(os.path.isdir(d) for d in needed_dirs):
+        print('The run in ' + output_dir + ' is already finished')
+        return
+    if not all(os.path.isdir(d) for d in needed_dirs) or os.path.exists(os.path.join(output_dir, 'genome_index.mmi')):
         print('ERROR: the searches in ' + output_dir + ' were not completed, please run IgDetective from the start')
         sys.exit(1)
     protein_tsv = os.path.join(output_dir, 'protein_search', 'genes_V.tsv')
     protein_genes = pd.read_csv(protein_tsv, sep = '\t', dtype = {'Contig' : str}) if os.path.exists(protein_tsv) else None
     for d in ['position_plots', 'refined_ig_loci']:
         shutil.rmtree(os.path.join(output_dir, d), ignore_errors = True)
-    CombineResults(genome_fasta, output_dir, protein_genes)
+    CombineResults(genome_fasta, output_dir, protein_genes, keep_files)
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(usage = 'python run_iterative_igdetective.py genome.fasta output_dir [-c CLASS] [--finish]')
+    parser = argparse.ArgumentParser(usage = 'python run_iterative_igdetective.py genome.fasta output_dir [-c CLASS] [--finish] [--keep-files]')
     parser.add_argument('genome_fasta')
     parser.add_argument('output_dir')
     parser.add_argument('-c', '--class', dest = 'species_class', default = 'mammal', choices = list(class_ref_gene_dirs),
                         help = 'species class of the genome; selects the reference gene database (default: mammal)')
     parser.add_argument('--finish', action = 'store_true',
                         help = 'do only the last steps for an output directory of a run that stopped after all searches were done')
+    parser.add_argument('--keep-files', action = 'store_true',
+                        help = 'keep the intermediate files: initial_alignments, iterative_search, denovo_search')
     args = parser.parse_args()
     genome_fasta = args.genome_fasta
     output_dir = args.output_dir
     if args.finish:
-        FinishRun(genome_fasta, output_dir)
+        FinishRun(genome_fasta, output_dir, args.keep_files)
         sys.exit(0)
     ig_gene_dir = class_ref_gene_dirs[args.species_class]
     if ig_gene_dir is None:
         print('ERROR: reference gene database for class ' + args.species_class + ' is not available yet')
         sys.exit(1)
-    main(genome_fasta, output_dir, ig_gene_dir)
+    main(genome_fasta, output_dir, ig_gene_dir, args.keep_files)
