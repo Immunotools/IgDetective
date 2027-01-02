@@ -1,6 +1,6 @@
 """Runs IgDetective on a small genome cut from the annotated human IG/TR loci (NCBI NG_ records).
 Usage, from the main folder: python -m unittest discover tests"""
-import gzip, os, shutil, sys, tempfile, unittest
+import gzip, os, shutil, subprocess, sys, tempfile, unittest
 import pandas as pd
 from Bio import SeqIO
 from Bio.Seq import Seq
@@ -108,6 +108,22 @@ class CattleIGHJ(unittest.TestCase):
                 found[g['start'] + shift] = g['productive']
         self.assertEqual(found, {320133 : False, 320663 : False, 320976 : True, 321888 : True,      # 1-1, 1-3, 1-4, 1-6
                                  508947 : False, 509475 : False, 509755 : True, 510668 : False})    # 2-1, 2-3, 2-4, 2-6
+
+class DGenes(unittest.TestCase):
+    # the ultralong D gene of cattle IGH (154 bp) with its neighbour, and a human D gene within a longer one that uses the same RSS
+    def test_long_and_nested_genes(self):
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run([sys.executable, 'py/IGDetective.py', '-i', os.path.join(DATA, 'd_genes.fa'), '-o', d, '-l', 'IGH', '-g', 'd',
+                            '--ref_dir', os.path.join(DATA, 'refs')], check = True, stdout = subprocess.DEVNULL)
+            found = pd.read_csv(os.path.join(d, 'genes_D.tsv'), sep = '\t')
+        rows = [['D', g[0], g[1], g[2], g[3]] for g in found[['reference contig', 'start of gene', 'strand', 'gene sequence']].itertuples(index = False)]
+        rows += [['J', c, 5000, '+', 'ACGT'] for c in set(found['reference contig'])]
+        # the last step gives each gene once, on the strand of the J genes, and keeps nested genes
+        genes = shared_genes.OrientDGenes(pd.DataFrame(rows, columns = ['GeneType', 'Contig', 'Pos', 'Strand', 'Sequence']))
+        genes = genes.loc[genes['GeneType'] == 'D']
+        self.assertEqual(set(genes['Strand']), {'+'})
+        self.assertEqual(sorted(zip(genes['Contig'], genes['Pos'], genes['Sequence'].str.len())),
+                         [('cattle_CM212439.1', 131, 154), ('cattle_CM212439.1', 695, 58), ('human_IGH', 120, 14), ('human_IGH', 120, 160), ('human_IGH', 249, 31)])
 
 class SharedGenes(unittest.TestCase):
     def test_human_trdv_genes(self):

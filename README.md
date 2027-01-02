@@ -51,7 +51,7 @@ Each file represents a table describing detected genes using the following colum
 * Contig: the ID of contig contaning the corresponding gene. 
 * Pos: a 0-based position in the contig corresponding to the detected gene.
 * Strand: + (direct) or - (reverse-complementary).
-* Sequence: the nucleotide sequence of the gene.
+* Sequence: the nucleotide sequence of the gene. D genes are up to 200 bp long. They can be nested or overlap, because the same RSS can be used by different D genes; all of them are listed.
 * Productive (for V and J genes only): True / False. V genes: whether the nucleotide sequence can be translated without stop codons. J genes: whether the gene also has an intact F/W-G-X-G motif, a GT splice donor, and a good RSS. TRD J genes are reported in the TRA file. V genes found with both TRA and TRD references are listed once: in the TRD file if a human or mouse TRDV gene is the closest named gene, otherwise in the TRA file. TRAV/DV genes are in the TRA file.
 
 Examples of the txt files can be found in [examples/mDicBic1_igdetective](examples/mDicBic1_igdetective).

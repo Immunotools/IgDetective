@@ -45,7 +45,8 @@ def SplitTRAandTRD(tra_df, trd_df):
             drop_trd.add(trd_gene.Index)
     return tra_df.drop(index = sorted(drop_tra)), trd_df.drop(index = sorted(drop_trd))
 
-# the RSSs of a D gene look alike on both strands, so D genes are given on the strand of the closest J (or V) gene, each once
+# the RSSs of a D gene look alike on both strands, so D genes are given on the strand of the closest J (or V) gene, each once;
+# only D genes at exactly the same place are the same gene, nested and overlapping ones are all kept
 def OrientDGenes(df):
     df = df.copy()
     drop, kept = set(), []

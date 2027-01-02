@@ -27,7 +27,8 @@ REV = '-'
 GENE_TYPES = [V,D,J]
 GENE_TYPES_TOFIND = [V,D,J]
 SPACER_LENGTH = {V:23 , DL:12 , DR:12 , J:23}
-GENE_LENGTH = {V: 350 , J: 70, D:150}
+# D: the longest D gene. The ultralong D gene of cattle IGH has 154 bp (DH8 of KT723008: 148 bp)
+GENE_LENGTH = {V: 350 , J: 70, D:200}
 ALIGNMENT_EXTENSION = {V:REV , J:FWD, D:None}
 PI_CUTOFF = {'strict' : {V: 70, J: 70} , 'relax': {V: 60 ,J: 65}}
 # MAXK_CUTOFF has no effect: it is compared with the length of the alignment. Comparing the longest common k-mer instead
@@ -225,6 +226,7 @@ def get_contigwise_rss(sig_type,strand,parent_seq):
     return rss_resultset
 
 #D_left(D_right) idx is of the form "input_rss_info['D_left(D_right)']"
+#each pair of a left and a right RSS is reported, so D genes can be nested or overlap: one RSS can serve different D genes
 def combine_D_RSS(D_left_idx , D_right_idx, input_seq_dict, strand, Dgene_len = GENE_LENGTH[D]):
     rss_resultset = {contigs : [] for contigs in input_seq_dict.keys()}
     for contig in input_seq_dict:
